@@ -140,7 +140,7 @@ export function getPlatformPlatformSignature(): IPlatformSignature {
     // Possible values are `'aix'`, `'darwin'`, `'freebsd'`,`'linux'`, `'openbsd'`, `'sunos'`, and `'win32'`.
     const osName = os.platform();
 
-    MainOutput.report(`current os & arch is osName & arch`, {
+    MainOutput.report(`current os & arch is ${osName} & ${arch}`, {
         level: ReportType.Info
     });
     switch (arch) {
