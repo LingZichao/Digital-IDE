@@ -6,6 +6,7 @@ import { HdlLangID } from '../global/enum';
 import { MainOutput, ReportType } from '../global/outputChannel';
 
 import * as common from './common';
+import { CacheManager } from './cache';
 import { hdlFile, hdlPath } from '../hdlFs';
 import { defaultMacro, defaultRange, doPrimitivesJudgeApi, HdlSymbol } from './util';
 import { DoFastFileType } from '../global/lsp';
@@ -19,6 +20,24 @@ class HdlParam {
     private readonly pathToHdlFiles : Map<AbsPath, HdlFile> = new Map<AbsPath, HdlFile>();
     public  readonly modules : Set<HdlModule> = new Set<HdlModule>();
     private readonly unhandleInstances : Set<HdlInstance> = new Set<HdlInstance>();
+    private cacheManager: CacheManager | undefined;
+    private cacheVersion: string = '0.0.0';
+
+    public setCacheVersion(version: string) {
+        this.cacheVersion = version;
+    }
+
+    public initCache(context: vscode.ExtensionContext) {
+        if (!this.cacheManager) {
+            this.cacheManager = new CacheManager(context, this.cacheVersion);
+        }
+    }
+
+    public saveCache() {
+        if (this.cacheManager) {
+            this.cacheManager.save();
+        }
+    }
 
     public hasHdlFile(path: AbsPath): boolean {
         const moduleFile = this.getHdlFile(path);
@@ -267,7 +286,18 @@ class HdlParam {
 
     private async doHdlFast(path: AbsPath, fileType: DoFastFileType) {
         try {
-            const fast = await HdlSymbol.fast(path, fileType);
+            let fast = this.cacheManager?.get(path, fileType);
+            if (fast) {
+                MainOutput.report(`Load from cache: ${path}`, {
+                    level: ReportType.Info
+                });
+            } else {
+                fast = await HdlSymbol.fast(path, fileType);
+                if (fast) {
+                    this.cacheManager?.set(path, fast);
+                }
+            }
+
             if (fast) {
                 const languageId = this.getRealLanguageId(path, fast.fileType);
                 const fileProjectType = this.getHdlFileProjectType(path, fast.fileType);
@@ -324,7 +354,9 @@ class HdlParam {
         }
     }
 
-    public async initializeHdlFiles(hdlFiles: AbsPath[], progress: vscode.Progress<IProgress>) {        
+    public async initializeHdlFiles(context: vscode.ExtensionContext, hdlFiles: AbsPath[], progress: vscode.Progress<IProgress>) {        
+        this.initCache(context);
+        
         let count: number = 0;
         let fileNum = hdlFiles.length;
         const parallelChunk = Math.min(os.cpus().length, 32);
@@ -357,6 +389,7 @@ class HdlParam {
         if (pools.length > 0) {
             await consumePools();
         }
+        this.saveCache();
     }
 
     public async initializeIPsPath(IPsPath: string[], progress: vscode.Progress<IProgress>) {
@@ -394,6 +427,7 @@ class HdlParam {
         if (pools.length > 0) {
             await consumePools();
         }
+        this.saveCache();
     }
 
     public async makeAllInstance() {
@@ -477,6 +511,11 @@ class HdlParam {
     }
 
     public updateFast(path: string, fast: common.Fast) {
+        // update cache
+        if (this.cacheManager) {
+            this.cacheManager.set(path, fast);
+        }
+
         const moduleFile = this.getHdlFile(path);
         if (moduleFile === undefined) {
             return;

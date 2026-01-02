@@ -205,7 +205,7 @@ class PrjManage {
 
         // 解析 hdl 文件，构建 hdlParam
         const hdlFiles = await this.getPrjHardwareFiles();
-        await hdlParam.initializeHdlFiles(hdlFiles, progress);
+        await hdlParam.initializeHdlFiles(context, hdlFiles, progress);
 
         // 根据 toolchain 解析合法的 IP，构建 hdlParam
         const IPsPath = await this.getPrjIPs();

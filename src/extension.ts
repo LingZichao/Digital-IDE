@@ -34,9 +34,9 @@ async function registerCommand(context: vscode.ExtensionContext, packageJson: an
     );
     context.subscriptions.push(
         vscode.commands.registerCommand('digital-ide.property-json.overwrite', () => {
-            manager.prjManage.overwritePropertyJson()
+            manager.prjManage.overwritePropertyJson();
         })
-    )
+    );
 }
 
 function readPackageJson(context: vscode.ExtensionContext): any | undefined {
@@ -64,6 +64,8 @@ async function launch(context: vscode.ExtensionContext) {
     if (packageJson === undefined) {
         return;
     }
+
+    hdlParam.setCacheVersion(packageJson.version);
     
     await vscode.window.withProgress({
         location: vscode.ProgressLocation.Window,
